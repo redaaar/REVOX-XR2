@@ -1,36 +1,40 @@
-name: Import Orion Vision OS into REVOX-XR2
-
+name: Import Orion Vision OS
 on:
   push:
     branches: [main]
+    paths:
+      - ".github/workflows/import-orion.yml"
   workflow_dispatch:
-
 permissions:
   contents: write
-
+concurrency:
+  group: import-orion
+  cancel-in-progress: false
 jobs:
   import:
     runs-on: ubuntu-latest
     steps:
-      - name: Fetch Orion source
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Clone upstream
+        run: git clone --depth 1 https://github.com/MultiX0/orion-vision-os.git /tmp/orion
+      - name: Import source while preserving this workflow and attribution
         run: |
-          git init work
-          cd work
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git remote add upstream https://github.com/MultiX0/orion-vision-os.git
-          git fetch --depth=1 upstream main
-          git checkout -B import-orion FETCH_HEAD
-          echo "Imported Orion commit:"
-          git rev-parse HEAD
-      - name: Publish Orion tree to REVOX-XR2 main
-        env:
-          GH_TOKEN: ${{ github.token }}
+          rsync -a --delete --exclude='.git/' --exclude='.github/workflows/import-orion.yml' --exclude='UPSTREAM_ORION.md' /tmp/orion/ ./
+          cat > UPSTREAM_ORION.md <<'EOF'
+          # Upstream attribution
+          This project incorporates Orion Vision OS:
+          https://github.com/MultiX0/orion-vision-os
+          Original author: MultiX0 and upstream contributors.
+          The repository owner states that direct permission to copy was obtained.
+          Upstream license files, copyright notices, and third-party notices are retained.
+          This attribution does not replace or modify upstream license terms.
+          EOF
+      - name: Commit and push imported tree
         run: |
-          cd work
-          git push origin HEAD:refs/heads/main --force
-      - name: Verify source and destination refs
-        run: |
-          git ls-remote https://github.com/MultiX0/orion-vision-os.git refs/heads/main
-          git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import Orion Vision OS source into REVOX XR2" || echo "No changes"
+          git push origin HEAD:main
