@@ -3,8 +3,6 @@ name: Import Orion Vision OS into REVOX-XR2
 on:
   push:
     branches: [main]
-    paths:
-      - ".github/workflows/import-orion.yml"
   workflow_dispatch:
 
 permissions:
