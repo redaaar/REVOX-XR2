@@ -1,0 +1,38 @@
+name: Import Orion Vision OS into REVOX-XR2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-orion.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Orion source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init work
+          cd work
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git remote add upstream https://github.com/MultiX0/orion-vision-os.git
+          git fetch --depth=1 upstream main
+          git checkout -B import-orion FETCH_HEAD
+          echo "Imported Orion commit:"
+          git rev-parse HEAD
+      - name: Publish Orion tree to REVOX-XR2 main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd work
+          git push origin HEAD:refs/heads/main --force
+      - name: Verify source and destination refs
+        run: |
+          git ls-remote https://github.com/MultiX0/orion-vision-os.git refs/heads/main
+          git ls-remote https://github.com/${GITHUB_REPOSITORY}.git refs/heads/main
